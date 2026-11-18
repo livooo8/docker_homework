@@ -1,0 +1,47 @@
+⚡➜ app (! main) docker compose config
+name: app
+services:
+  app:
+    environment:
+      DATA_FILE: /data/counter.db
+      GREETING: hi
+      STORAGE: sqlite
+    networks:
+      default: null
+    volumes:
+      - type: volume
+        source: counter-data
+        target: /data
+        volume: {}
+    build:
+      context: /home/livo/hse/docker_homework/app
+      dockerfile: Dockerfile
+    ports:
+      - mode: ingress
+        target: 8000
+        published: "8080"
+        protocol: tcp
+networks:
+  default:
+    name: app_default
+volumes:
+  counter-data:
+    name: app_counter-data
+⚡➜ app (! main) docker compose up -d
+[+] up 1/1
+ ✔ Container app-app-1 Started                                                                                     0.1s
+⚡➜ app (! main) curl -fsS http://127.0.0.1:8080/
+{"greeting": "hi", "count": 2, "hostname": "3582c64797d8", "storage": "sqlite"}%                                       ⚡➜ app (! main) curl -fsS -X POST http://127.0.0.1:8080/increment
+{"greeting": "hi", "count": 3, "hostname": "3582c64797d8", "storage": "sqlite"}%                                       ⚡➜ app (! main) curl -fsS http://127.0.0.1:8080/readyz
+{"status": "ready", "storage": "sqlite"}%                                                                              ⚡➜ app (! main) docker compose down
+[+] down 2/2
+ ✔ Container app-app-1 Removed                                                                                    10.1s
+ ✔ Network app_default Removed                                                                                     0.1s
+⚡➜ app (! main) docker compose up -d
+[+] up 2/2
+ ✔ Network app_default Created                                                                                     0.0s
+ ✔ Container app-app-1 Started                                                                                     0.1s
+⚡➜ app (! main) curl -fsS http://127.0.0.1:8080/
+{"greeting": "hi", "count": 3, "hostname": "cb9f9cbce6ea", "storage": "sqlite"}%                                       ⚡➜ app (! main) docker compose logs app
+app-1  | 2026-11-18 10:36:56,306 listening port=8000 storage=sqlite
+app-1  | 2026-11-18 10:37:00,561 http 172.18.0.1 "GET / HTTP/1.1" 200 -
