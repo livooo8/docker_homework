@@ -1,0 +1,147 @@
+⚡➜ app (! main) docker compose config
+name: app
+services:
+  app:
+    environment:
+      GREETING: hi
+      REDIS_URL: redis://redis:6379/0
+      STORAGE: redis
+    networks:
+      default: null
+    build:
+      context: /home/livo/hse/docker_homework/app
+      dockerfile: Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+        required: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"
+          || exit 1
+      timeout: 3s
+      interval: 10s
+      retries: 3
+    ports:
+      - mode: ingress
+        target: 8000
+        published: "8080"
+        protocol: tcp
+  redis:
+    command:
+      - redis-server
+      - --appendonly
+      - 'yes'
+    image: redis:7.4-alpine
+    networks:
+      default: null
+    volumes:
+      - type: volume
+        source: redis-data
+        target: /data
+        volume: {}
+    healthcheck:
+      test:
+        - CMD
+        - redis-cli
+        - ping
+      timeout: 3s
+      interval: 5s
+      retries: 3
+networks:
+  default:
+    name: app_default
+volumes:
+  redis-data:
+    name: app_redis-data
+⚡➜ app (! main) docker compose up -d --build
+[+] up 8/8
+ ✔ Image redis:7.4-alpine Pulled                                                                                                                      2.8s
+[+] Building 1.0s (12/12) FINISHED
+ => [internal] load local bake definitions                                                                                                           0.0s
+ => => reading from stdin 500B                                                                                                                       0.0s
+ => [internal] load build definition from Dockerfile                                                                                                 0.0s
+ => => transferring dockerfile: 195B                                                                                                                 0.0s
+ => [internal] load metadata for docker.io/library/python:3.13-slim                                                                                  0.9s
+ => [internal] load .dockerignore                                                                                                                    0.0s
+ => => transferring context: 2B                                                                                                                      0.0s
+ => [1/5] FROM docker.io/library/python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90                            0.0s
+ => [internal] load build context                                                                                                                    0.0s
+ => => transferring context: 979B                                                                                                                    0.0s
+ => CACHED [2/5] WORKDIR /app                                                                                                                        0.0s
+ => CACHED [3/5] COPY requirements.txt .                                                                                                             0.0s
+ => CACHED [4/5] RUN pip install --no-cache-dir -r requirements.txt                                                                                  0.0s
+ => [5/5] COPY . .                                                                                                                                   0.0s
+ => exporting to image                                                                                                                               0.0s
+ => => exporting layers                                                                                                                              0.0s
+ => => writing image sha256:e16bd971620d6766a22da55f0fb7ed5b456193da02958026852b3f3d329c55a4                                                         0.0s
+ => => naming to docker.io/library/app-app                                                                                                           0.0s
+ => resolving provenance for metadata file                                                                                                           0.0s
+[+] up 12/12
+ ✔ Image redis:7.4-alpine Pulled                                                                                                                      2.8s
+ ✔ Image app-app          Built                                                                                                                       1.1s
+ ✔ Volume app_redis-data  Created                                                                                                                     0.0s
+ ✔ Container app-redis-1  Healthy                                                                                                                    15.8s
+ ✔ Container app-app-1    Started                                                                                                                    15.9s
+⚡➜ app (! main) docker ps
+CONTAINER ID   IMAGE                     COMMAND                  CREATED          STATUS                            PORTS                                         NAMES
+01655bfd113e   app-app                   "python app.py"          20 seconds ago   Up 4 seconds (health: starting)   0.0.0.0:8080->8000/tcp, [::]:8080->8000/tcp   app-app-1
+c2a3ef725168   redis:7.4-alpine          "docker-entrypoint.s…"   20 seconds ago   Up 9 seconds (healthy)            6379/tcp                                      app-redis-1
+b71e231c7c20   telegrammessenger/proxy   "/bin/sh -c '/bin/ba…"   7 months ago     Up About a minute                 0.0.0.0:443->443/tcp, [::]:443->443/tcp       mtproto-proxy
+⚡➜ app (! main) curl http://127.0.0.1:8080/
+{"greeting": "hi", "count": 0, "hostname": "01655bfd113e", "storage": "redis"}%                                                                           ⚡➜ app (! main) curl -X POST http://127.0.0.1:8080/increment
+{"greeting": "hi", "count": 1, "hostname": "01655bfd113e", "storage": "redis"}%                                                                           ⚡➜ app (! main) curl -X POST http://127.0.0.1:8080/increment
+{"greeting": "hi", "count": 2, "hostname": "01655bfd113e", "storage": "redis"}%                                                                           ⚡➜ app (! main) curl -X POST http://127.0.0.1:8080/increment
+{"greeting": "hi", "count": 3, "hostname": "01655bfd113e", "storage": "redis"}%                                                                           ⚡➜ app (! main) docker compose down
+[+] down 3/3
+ ✔ Container app-app-1   Removed                                                                                                                     10.1s
+ ✔ Container app-redis-1 Removed                                                                                                                      0.1s
+ ✔ Network app_default   Removed                                                                                                                      0.1s
+⚡➜ app (! main) docker compose up -d
+[+] up 3/3
+ ✔ Network app_default   Created                                                                                                                      0.0s
+ ✔ Container app-redis-1 Healthy                                                                                                                      5.6s
+ ✔ Container app-app-1   Started                                                                                                                      5.7s
+⚡➜ app (! main) curl http://127.0.0.1:8080/
+{"greeting": "hi", "count": 3, "hostname": "13ca50b55670", "storage": "redis"}%                                                                           ⚡➜ app (! main) docker compose stop redis
+[+] stop 1/1
+ ✔ Container app-redis-1 Stopped                                                                                                                      0.1s
+⚡➜ app (! main) curl -i http://127.0.0.1:8080/healthz
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Wed, 18 Nov 2026 10:59:51 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 19
+Cache-Control: no-store
+
+{"status": "alive"}%                                                                                                                                      ⚡➜ app (! main) curl -i http://127.0.0.1:8080/healthz
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Wed, 18 Nov 2026 11:00:05 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 19
+Cache-Control: no-store
+
+{"status": "alive"}%                                                                                                                                      ⚡➜ app (! main) curl -i http://127.0.0.1:8080/readyz
+HTTP/1.0 503 Service Unavailable
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Wed, 18 Nov 2026 11:00:12 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 32
+Cache-Control: no-store
+
+{"error": "storage_unavailable"}%                                                                                                                         ⚡➜ app (! main) curl -i -X POST http://127.0.0.1:8080/increment
+HTTP/1.0 503 Service Unavailable
+Server: BaseHTTP/0.6 Python/3.13.18
+Date: Wed, 18 Nov 2026 11:00:21 GMT
+Content-Type: application/json; charset=utf-8
+Content-Length: 32
+Cache-Control: no-store
+
+{"error": "storage_unavailable"}%                                                                                                                         ⚡➜ app (! main) docker compose start redis
+[+] start 1/1
+ ✔ Container app-redis-1 Started                                                                                                                      0.1s
+⚡➜ app (! main) curl http://127.0.0.1:8080/
+{"greeting": "hi", "count": 3, "hostname": "13ca50b55670", "storage": "redis"}%                                                                           ⚡➜ app (! main) curl -X POST http://127.0.0.1:8080/increment
+{"greeting": "hi", "count": 4, "hostname": "13ca50b55670", "storage": "redis"}%
